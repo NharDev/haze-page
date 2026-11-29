@@ -41,6 +41,7 @@
 
   let pushT;
   function push() { clearTimeout(pushT); pushT = setTimeout(() => $('#pv').contentWindow?.postMessage({ type: 'haze:update', profile: S }, location.origin), 60); }
+  function replay() { setTimeout(() => $('#pv').contentWindow?.postMessage({ type: 'haze:update', profile: { ...S, _replay: true } }, location.origin), 80); }
   function changed() { dirty = true; $('.savebar').classList.add('dirty'); $('#saveState').textContent = 'تغييرات غير محفوظة'; push(); }
   async function save() {
     const r = await fetch('/api/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(S) });
@@ -76,7 +77,8 @@
   const TABS = [
     ['profile', 'الملف', () => [
       group('', upl('avatar', 'الصورة الشخصية (تقبل GIF)', 'image/*'), txt('displayName', 'الاسم الظاهر'), txt('username', 'اسم المستخدم', 'adam', true), tog('showUsername', 'إظهار @اسم المستخدم'), txt('location', 'الموقع', 'Earth 🌍')),
-      group('البايو', `<div class="field"><label>كل سطر = جملة (بتتبدل بالكتابة التلقائية)</label><textarea data-k="bio" data-kind="lines">${esc((Array.isArray(S.bio) ? S.bio : [S.bio || '']).join('\n'))}</textarea></div>`, tog('typewriter', 'تأثير الآلة الكاتبة')),
+      group('البايو', `<div class="field"><label>كل سطر = جملة (بتتبدل بالكتابة التلقائية)</label><textarea data-k="bio" data-kind="lines">${esc((Array.isArray(S.bio) ? S.bio : [S.bio || '']).join('\n'))}</textarea></div>`, tog('typewriter', 'تأثير الآلة الكاتبة'),
+        hint('تنسيق: <code>**عريض**</code> · <code>*مائل*</code> · <code>{#ff0066|نص ملون}</code> · <code>[نص](https://رابط)</code> · والإيموجي بتشتغل عادي 🔥')),
       group('الشارات (Badges) — كلها مجانية', `<div class="badges-grid" id="badgesGrid"></div>`),
       group('شارات مخصصة', `<div class="list" id="cbList"></div><button class="btn sm" id="cbAdd">+ شارة بصورتك</button>`)
     ]],
@@ -86,6 +88,8 @@
       group('شكل الروابط', chips('linkStyle', 'العرض', [['icons', 'أيقونات'], ['buttons', 'أزرار كاملة']]), tog('theme.monoIcons', 'أيقونات بلون واحد', false), color('theme.iconColor', 'لون الأيقونات (للون الواحد)'))
     ]],
     ['look', 'المظهر', () => [
+      group('قوالب جاهزة (بتغير الألوان والتأثيرات، روابطك وبياناتك بتضل)', `<div class="chips" id="tpls">${Object.keys(TEMPLATES).map(k => `<button class="chip" data-tpl="${k}">${k}</button>`).join('')}</div>`),
+      group('حركة ظهور الصفحة', chips('entrance', 'الحركة', [['rise', 'تطلع لفوق'], ['fade', 'تلاشي'], ['zoom', 'زوم'], ['slide', 'انزلاق'], ['blur', 'من الضباب'], ['none', 'بدون']]), `<button class="btn sm" id="replay">▶ جرّب الحركة</button>`),
       group('الألوان', color('theme.accent', 'اللون الأساسي'), color('theme.text', 'لون النص'), color('theme.card', 'لون البطاقة')),
       group('البطاقة', chips('layout', 'التخطيط', [['classic', 'كلاسيك'], ['compact', 'مضغوط'], ['wide', 'عريض'], ['floating', 'بدون بطاقة']]),
         range('theme.cardOpacity', 'شفافية البطاقة', 0, 100, '%'), range('theme.cardBlur', 'ضبابية البطاقة', 0, 40, 'px'), range('theme.radius', 'استدارة الزوايا', 0, 40, 'px'),
@@ -131,15 +135,47 @@
         hint('1) ادخل سيرفر <b>discord.gg/lanyard</b> (مجاني — هو اللي بيقرأ حالتك).<br>2) ديسكورد ← الإعدادات ← Advanced ← فعّل Developer Mode، بعدين كليك يمين على اسمك ← Copy User ID.'),
         tog('discord.presence', 'بطاقة الحالة والنشاط (لعبة / سبوتيفاي)'), tog('discord.statusDot', 'نقطة الحالة على الصورة'), tog('discord.useAvatar', 'استخدم صورة ديسكورد إذا ما في صورة')),
       group('سيرفر ديسكورد', txt('discord.invite', 'رابط الدعوة', 'https://discord.gg/xxxx', true), hint('بيطلع اسم السيرفر وصورته وعدد الأونلاين والأعضاء وزر Join. خلي الدعوة <b>بدون انتهاء</b>.')),
-      group('سبوتيفاي', txt('spotify.url', 'رابط أغنية / ألبوم / بلاي لست / فنان', 'https://open.spotify.com/track/…', true))
+      group('سبوتيفاي', txt('spotify.url', 'رابط أغنية / ألبوم / بلاي لست / فنان', 'https://open.spotify.com/track/…', true)),
+      group('يوتيوب — آخر فيديو تلقائياً', txt('widgets.youtube', 'القناة', '@yourchannel', true), tog('widgets.youtubeEmbed', 'شغّل الفيديو جوا الصفحة بدل البطاقة', false)),
+      group('Twitch — حالة البث', txt('widgets.twitch', 'اسم القناة', 'yourname', true), hint('بيطلع LIVE وعنوان البث واللعبة لما تكون شغال.')),
+      group('Roblox', txt('widgets.roblox', 'اسم المستخدم', 'Roblox username', true), hint('صورتك، وإذا أونلاين أو جوا لعبة، وعدد المتابعين.')),
+      group('GitHub', txt('widgets.github', 'اسم المستخدم', 'username', true))
     ]],
+    ['stats', 'الإحصائيات', () => [`<div id="statsBox" style="display:grid;gap:14px"><p class="hint">جاري التحميل…</p></div>`]],
     ['set', 'الإعدادات', () => [
       group('التبويب', txt('pageTitle', 'عنوان التبويب'), chips('tabAnimation', 'حركة العنوان', [['none', 'ثابت'], ['typewriter', 'كتابة'], ['scroll', 'تمرير']]), upl('favicon', 'أيقونة التبويب (Favicon)', 'image/*')),
-      group('شاشة الدخول', tog('enter.enabled', 'شاشة "click to enter"'), txt('enter.text', 'نص الشاشة', 'click to enter...')),
-      group('أخرى', tog('showViews', 'إظهار عدد الزيارات')),
+      group('شاشة الدخول', tog('enter.enabled', 'شاشة "click to enter"'), txt('enter.text', 'نص الشاشة', 'click to enter...'),
+        chips('enter.effect', 'حركة النص', [['breathe', 'نبض'], ['float', 'يطفو'], ['glitch', 'Glitch'], ['none', 'ثابت']]), color('enter.color', 'لون النص'), range('enter.size', 'حجم النص', 12, 60, 'px'), tog('enter.glow', 'توهج', false)),
+      group('أخرى', tog('showViews', 'إظهار عدد الزيارات'), tog('shareButton', 'زر مشاركة + QR')),
       group('نسخة احتياطية', `<div class="row"><button class="btn sm" id="exp">تصدير JSON</button><button class="btn sm" id="imp">استيراد JSON</button></div>`)
     ]]
   ];
+
+  const TEMPLATES = {
+    'Neon': { theme: { accent: '#a855f7', text: '#ffffff', card: '#0d0d14', cardOpacity: 55, cardBlur: 14, glow: true, border: true, font: 'Inter' }, background: { type: 'gradient', color: '#07070b', color2: '#3b82f6' }, particles: 'stars', nameEffect: 'glow', cursor: { effect: 'sparkle' }, avatarDecoration: 'ring' },
+    'Anime': { theme: { accent: '#f472b6', text: '#fff5fb', card: '#1a0b14', cardOpacity: 45, cardBlur: 18, glow: true, border: true, font: 'Poppins' }, background: { type: 'gradient', color: '#12050d', color2: '#8b5cf6' }, particles: 'hearts', nameEffect: 'sparkle', cursor: { effect: 'hearts' }, avatarDecoration: 'pulse', avatarEffect: 'float' },
+    'Minimal': { theme: { accent: '#e5e5e5', text: '#ffffff', card: '#000000', cardOpacity: 0, cardBlur: 0, glow: false, border: false, font: 'Space Grotesk' }, background: { type: 'color', color: '#000000', vignette: false, grain: false }, particles: 'none', nameEffect: 'none', cursor: { effect: 'ring' }, avatarDecoration: 'none', layout: 'floating' },
+    'Hacker': { theme: { accent: '#22c55e', text: '#bbf7d0', card: '#020a04', cardOpacity: 70, cardBlur: 6, glow: true, border: true, font: 'JetBrains Mono' }, background: { type: 'color', color: '#000400', scanlines: true, vignette: true }, particles: 'rain', nameEffect: 'glitch', cursor: { effect: 'trail' }, avatarDecoration: 'neon', avatarShape: 'square' },
+    'Retro': { theme: { accent: '#facc15', text: '#fff7d6', card: '#1b1200', cardOpacity: 65, cardBlur: 4, glow: true, border: true, font: 'Press Start 2P' }, background: { type: 'gradient', color: '#120a00', color2: '#ef4444', scanlines: true, grain: true }, particles: 'fireflies', nameEffect: 'rainbow', cursor: { effect: 'rainbow' }, avatarShape: 'rounded' },
+    'Ice': { theme: { accent: '#38bdf8', text: '#e0f2fe', card: '#06121c', cardOpacity: 40, cardBlur: 22, glow: true, border: true, font: 'Montserrat' }, background: { type: 'gradient', color: '#020812', color2: '#0ea5e9' }, particles: 'snow', nameEffect: 'gradient', cursor: { effect: 'bubbles' }, avatarDecoration: 'ring' },
+    'Fire': { theme: { accent: '#f97316', text: '#fff1e6', card: '#140600', cardOpacity: 55, cardBlur: 12, glow: true, border: true, font: 'Unbounded' }, background: { type: 'gradient', color: '#0a0200', color2: '#dc2626', vignette: true }, particles: 'fireflies', nameEffect: 'glow', cursor: { effect: 'fire' }, avatarDecoration: 'pulse' }
+  };
+  const merge = (a, b) => { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) merge(a[k] ??= {}, b[k]); else a[k] = b[k]; } return a; };
+
+  async function renderStats() {
+    const box = $('#statsBox'); if (!box) return;
+    const r = await fetch('/api/stats'); if (!r.ok) return box.innerHTML = '<p class="hint">ما قدرت أجيب الإحصائيات.</p>';
+    const s = await r.json();
+    const days = [...Array(14)].map((_, i) => { const d = new Date(Date.now() - (13 - i) * 864e5).toISOString().slice(0, 10); return [d, s.days[d] || 0]; });
+    const max = Math.max(1, ...days.map(d => d[1]));
+    const top = (o, n = 8) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).slice(0, n);
+    const list = (o, empty) => top(o).map(([k, v]) => `<div class="row" style="justify-content:space-between"><span class="ltr" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(k)}</span><b style="flex:none">${v}</b></div>`).join('') || `<p class="hint">${empty}</p>`;
+    box.innerHTML = group('', `<div class="row"><div><div class="muted">كل الزيارات</div><div style="font-size:26px;font-weight:800">${s.total}</div></div><div><div class="muted">اليوم</div><div style="font-size:26px;font-weight:800">${days[13][1]}</div></div><div><div class="muted">نقرات</div><div style="font-size:26px;font-weight:800">${Object.values(s.clicks).reduce((a, b) => a + b, 0)}</div></div></div>`)
+      + group('آخر 14 يوم', `<div style="display:flex;align-items:flex-end;gap:4px;height:110px;direction:ltr">${days.map(([d, v]) => `<div title="${d}: ${v}" style="flex:1;background:var(--acc);border-radius:4px 4px 0 0;height:${Math.max(3, v / max * 100)}%;opacity:${v ? 1 : .25}"></div>`).join('')}</div>`)
+      + group('أكثر الروابط نقراً', list(s.clicks, 'ما في نقرات لسا.'))
+      + group('من وين جايين', list(s.refs, 'ما في بيانات لسا.'))
+      + hint('الإحصائيات هون للزيارات اللي على جهازك. النسخة الأونلاين بتعد لحالها.');
+  }
 
   function build() {
     $('#tabs').innerHTML = TABS.map(([id, l], i) => `<button data-tab="${id}" class="${i ? '' : 'on'}">${l}</button>`).join('');
@@ -148,6 +184,7 @@
       const b = e.target.closest('button'); if (!b) return;
       document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
       document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.dataset.p === b.dataset.tab));
+      if (b.dataset.tab === 'stats') renderStats();
     };
     const P = $('#panels');
     P.addEventListener('input', onField);
@@ -200,6 +237,8 @@
       if (k === 'background.url') set(S, 'background.type', /^video/.test(f.type) ? 'video' : 'image');
       renderPanels(); return changed();
     }
+    if (t.dataset.tpl) { merge(S, structuredClone(TEMPLATES[t.dataset.tpl])); renderPanels(); changed(); replay(); return toast('تم تطبيق قالب ' + t.dataset.tpl); }
+    if (t.id === 'replay') return replay();
     if (t.dataset.clear) { set(S, t.dataset.clear, ''); renderPanels(); return changed(); }
     if (t.id === 'trackAdd') {
       const f = await pick('audio/*'); const url = await upload(f);

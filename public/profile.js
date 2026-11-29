@@ -11,10 +11,12 @@
     next: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4v16l10-8zM16 4h3v16h-3z"/></svg>',
     prev: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 4v16L9 12zM5 4h3v16H5z"/></svg>',
     vol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
     mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor"/><path d="m22 9-6 6M16 9l6 6"/></svg>'
   };
   const STATUS = { online: '#23a55a', idle: '#f0b232', dnd: '#f23f43', offline: '#80848e' };
 
+  let renders = 0;
   let P = null, cleanups = [], audio = new Audio(), track = 0, entered = false;
   audio.preload = 'auto';
   const later = (fn, ms, every) => { const id = every ? setInterval(fn, ms) : setTimeout(fn, ms); cleanups.push(() => every ? clearInterval(id) : clearTimeout(id)); return id; };
@@ -79,7 +81,8 @@
 
     const name = esc(p.displayName || p.username || '');
     app.innerHTML = `
-      <div class="card ${t.border !== false ? 'bordered' : ''} ${t.glow !== false ? 'glow' : ''}" id="card">
+      <div class="card ${t.border !== false ? 'bordered' : ''} ${t.glow !== false ? 'glow' : ''} ent-${PREVIEW && renders++ && !p._replay ? 'none' : p.entrance || 'rise'}" id="card">
+        ${p.shareButton !== false ? `<button id="shareBtn" aria-label="share" data-tip="share">${ICON.share}</button>` : ''}
         <div class="head">
           <div class="avatar-wrap deco-${deco} shape-${p.avatarShape || 'circle'} ave-${p.avatarEffect || 'none'}" id="avwrap">
             <img class="avatar" id="avatar" src="${avatarSrc}" alt="">
@@ -99,14 +102,17 @@
         </div>
         ${links ? `<div class="links ${linkCls}">${links}</div>` : ''}
         <div id="discordW"></div>
+        <div id="extraW"></div>
         <div id="inviteW"></div>
         ${spotifyEmbed(p.spotify?.url)}
         ${((p.audio?.tracks || []).some(x => x.url) || videoSound(p)) && p.audio?.player !== false ? playerHTML() : ''}
       </div>`;
 
     on(app, 'click', e => {
+      if (e.target.closest('#shareBtn')) return share(p);
       const a = e.target.closest('.links a'); if (!a) return;
       const l = p.links[a.dataset.i];
+      if (!PREVIEW) navigator.sendBeacon?.('/api/click', JSON.stringify({ key: (l.label || l.type) + ' — ' + l.url }));
       if (!safeUrl(l.url)) { e.preventDefault(); navigator.clipboard?.writeText(l.url).then(() => toast(`تم النسخ: ${l.url}`), () => toast(l.url)); }
     });
 
@@ -125,6 +131,7 @@
     cursor(p.cursor || {});
     if (p.discord?.userId) lanyard(p.discord, avatarSrc === p.avatar);
     if (p.discord?.invite) invite(p.discord.invite);
+    extraWidgets(p.widgets || {});
     setupAudio(p.audio || {}, p.background || {});
   }
 
@@ -176,17 +183,64 @@
   function typewriter(el, lines, animate) {
     lines = lines.filter(Boolean);
     if (!lines.length) return;
-    if (!animate) { el.textContent = lines.join('\n'); return; }
+    if (!animate) { el.innerHTML = lines.map(rich).join('<br>'); return; }
     let li = 0, ci = 0, del = false;
     const step = () => {
-      const s = lines[li];
-      el.innerHTML = esc(s.slice(0, ci)) + '<span class="caret"></span>';
+      const s = plain(lines[li]);
+      el.innerHTML = (ci === s.length && !del ? rich(lines[li]) : esc(s.slice(0, ci))) + '<span class="caret"></span>';
       if (!del && ci < s.length) { ci++; return later(step, 55 + Math.random() * 50); }
       if (!del) { if (lines.length === 1) return; del = true; return later(step, 2200); }
       if (ci > 0) { ci--; return later(step, 28); }
       del = false; li = (li + 1) % lines.length; later(step, 400);
     };
     step();
+  }
+
+  // bio markup: **bold**  *italic*  {#ff0066|coloured}  [text](https://link)
+  function rich(s) {
+    return esc(s)
+      .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener" class="biolink">$1</a>')
+      .replace(/\{(#[0-9a-fA-F]{3,8})\|([^}]+)\}/g, '<span style="color:$1">$2</span>')
+      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\*([^*]+)\*/g, '<i>$1</i>');
+  }
+  const plain = s => s.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\{#[0-9a-fA-F]{3,8}\|([^}]+)\}/g, '$1').replace(/\*\*?([^*]+)\*\*?/g, '$1');
+
+  // ---------- extra widgets (YouTube / Twitch / Roblox / GitHub) ----------
+  async function extraWidgets(w) {
+    const box = $('#extraW'); const out = {};
+    const get = async (k, arg) => { try { const r = await fetch(`/api/w/${k}/${encodeURIComponent(arg)}`); if (r.ok) out[k] = await r.json(); } catch { } };
+    await Promise.all(['youtube', 'twitch', 'roblox', 'github'].filter(k => w[k]).map(k => get(k, String(w[k]).trim().replace(/^https?:\/\/[^/]+\//, '').replace(/\/$/, ''))));
+    if (!box.isConnected) return;
+    let h = '';
+    if (out.youtube?.id) h += w.youtubeEmbed
+      ? `<div class="spot"><iframe src="https://www.youtube-nocookie.com/embed/${esc(out.youtube.id)}" height="200" allow="encrypted-media; picture-in-picture; fullscreen" loading="lazy"></iframe></div>`
+      : `<a class="widget wlink" href="https://youtu.be/${esc(out.youtube.id)}" target="_blank" rel="noopener"><img class="w-thumb" src="https://i.ytimg.com/vi/${esc(out.youtube.id)}/mqdefault.jpg"><div class="w-body"><div class="w-sub" style="color:#ff4e45">▶ Latest video · ${esc(out.youtube.channel)}</div><div class="w-title clamp">${esc(out.youtube.title)}</div>${out.youtube.views ? `<div class="w-sub">${(+out.youtube.views).toLocaleString()} views</div>` : ''}</div></a>`;
+    if (out.twitch) h += `<a class="widget wlink" href="https://twitch.tv/${esc(out.twitch.name)}" target="_blank" rel="noopener"><div class="w-av ico-box" style="background:#9146FF"><i class="ico" style="--c:#fff;--m:url('${platforms.twitch.icon}')"></i></div><div class="w-body"><div class="w-title">${esc(out.twitch.name)} ${out.twitch.live ? '<span class="live">LIVE</span>' : ''}</div><div class="w-sub">${out.twitch.live ? esc(out.twitch.title) + (out.twitch.game ? ' · ' + esc(out.twitch.game) : '') : 'Offline'}</div></div></a>`;
+    if (out.roblox) { const c = { Online: '#3b82f6', 'In game': '#22c55e', 'In Studio': '#f59e0b' }[out.roblox.presence] || '#80848e'; h += `<a class="widget wlink" href="https://www.roblox.com/users/${out.roblox.id}/profile" target="_blank" rel="noopener">${out.roblox.avatar ? `<img class="w-av" src="${esc(out.roblox.avatar)}">` : ''}<div class="w-body"><div class="w-title">${esc(out.roblox.display)} <span class="w-sub" style="margin:0">@${esc(out.roblox.name)}</span></div><div class="w-sub"><span class="dot" style="background:${c}"></span> ${esc(out.roblox.presence)}${out.roblox.game ? ' · ' + esc(out.roblox.game) : ''}${out.roblox.followers != null ? ` · ${out.roblox.followers.toLocaleString()} followers` : ''}</div></div></a>`; }
+    if (out.github) h += `<a class="widget wlink" href="https://github.com/${esc(out.github.login)}" target="_blank" rel="noopener"><img class="w-av" src="${esc(out.github.avatar)}"><div class="w-body"><div class="w-title">${esc(out.github.name || out.github.login)}</div><div class="w-sub">${out.github.repos} repos · ${out.github.followers} followers</div></div></a>`;
+    box.innerHTML = h;
+  }
+
+  // ---------- share + QR ----------
+  function share(p) {
+    const url = location.origin + '/';
+    let m = $('#shareM');
+    if (!m) {
+      m = document.createElement('div'); m.id = 'shareM';
+      m.innerHTML = `<div class="sh-card"><div id="qr"></div><div class="sh-url"></div><div class="sh-row"><button data-a="copy">Copy link</button><button data-a="native">Share…</button><button data-a="close">✕</button></div></div>`;
+      document.body.appendChild(m);
+      m.onclick = e => {
+        const a = e.target.dataset.a;
+        if (e.target === m || a === 'close') m.classList.remove('on');
+        if (a === 'copy') navigator.clipboard?.writeText(url).then(() => toast('تم نسخ الرابط'));
+        if (a === 'native') navigator.share ? navigator.share({ title: p.displayName, url }).catch(() => { }) : navigator.clipboard?.writeText(url).then(() => toast('تم نسخ الرابط'));
+      };
+    }
+    m.querySelector('.sh-url').textContent = url;
+    const draw = () => { const q = $('#qr'); q.innerHTML = ''; new QRCode(q, { text: url, width: 180, height: 180, colorDark: '#000', colorLight: '#fff' }); };
+    if (window.QRCode) draw();
+    else { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload = draw; document.head.appendChild(s); }
+    m.classList.add('on');
   }
 
   function tabTitle(title, mode) {
@@ -422,7 +476,13 @@
   function enterScreen(p) {
     const el = $('#enter');
     if (PREVIEW || !p.enter?.enabled) { entered = true; return; }
-    $('#enterText').textContent = p.enter.text || 'click to enter...';
+    const et = $('#enterText');
+    et.textContent = p.enter.text || 'click to enter...';
+    et.className = 'en-' + (p.enter.effect || 'breathe');
+    et.dataset.t = et.textContent;
+    et.style.color = p.enter.color || '';
+    et.style.fontSize = (p.enter.size || 20) + 'px';
+    if (p.enter.glow) et.style.textShadow = `0 0 12px ${p.enter.color || p.theme?.accent || '#fff'}`;
     el.hidden = false; $('#app').classList.add('entering');
     el.addEventListener('click', () => {
       entered = true; el.classList.add('out'); $('#app').classList.remove('entering');

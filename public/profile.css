@@ -145,7 +145,39 @@ body.custom-cursor, body.custom-cursor * { cursor: var(--cursor), auto !importan
 #enter { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(0,0,0,var(--enter-dim, .6)); backdrop-filter: blur(var(--blur-enter, 18px)); -webkit-backdrop-filter: blur(var(--blur-enter, 18px)); cursor: pointer; transition: opacity .7s; font-size: 20px; letter-spacing: .04em; }
 #enter.out { opacity: 0; pointer-events: none; }
 #enter[hidden] { display: none; }
-#enter span { animation: breathe 2s ease-in-out infinite; }
+#enter .en-breathe { animation: breathe 2s ease-in-out infinite; }
+#enter .en-float { animation: float 2.4s ease-in-out infinite; display: inline-block; }
+#enter .en-glitch { position: relative; animation: gl 1.6s infinite steps(2); }
+#enter .en-glitch::before, #enter .en-glitch::after { content: attr(data-t); position: absolute; inset: 0; }
+#enter .en-glitch::before { color: #0ff; transform: translate(-2px); clip-path: inset(0 0 55% 0); }
+#enter .en-glitch::after { color: #f0f; transform: translate(2px); clip-path: inset(55% 0 0 0); }
+#enter .en-none { animation: none; }
+
+/* entrance animations */
+.card[class*="ent-"]:not(.ent-none) > * { animation: entIn .7s cubic-bezier(.2,.8,.2,1) both; }
+.card > *:nth-child(2) { animation-delay: .08s !important; } .card > *:nth-child(3) { animation-delay: .18s !important; }
+.card > *:nth-child(4) { animation-delay: .28s !important; } .card > *:nth-child(5) { animation-delay: .38s !important; }
+.card > *:nth-child(n+6) { animation-delay: .46s !important; }
+.ent-fade > * { --ent: none; } .ent-rise > * { --ent: translateY(22px); } .ent-zoom > * { --ent: scale(.85); } .ent-slide > * { --ent: translateX(-40px); } .ent-blur > * { --ent: none; --entf: blur(12px); }
+@keyframes entIn { from { opacity: 0; transform: var(--ent, none); filter: var(--entf, none); } }
+#app.entering .card > * { animation-play-state: paused; }
+
+#shareBtn { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 9px; border: 0; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); cursor: pointer; display: grid; place-items: center; opacity: .6; z-index: 3; }
+#shareBtn:hover { opacity: 1; } #shareBtn svg { width: 16px; height: 16px; }
+#shareM { position: fixed; inset: 0; z-index: 150; background: #000a; backdrop-filter: blur(8px); display: none; place-items: center; }
+#shareM.on { display: grid; }
+.sh-card { background: #111; border: 1px solid #fff2; border-radius: 18px; padding: 20px; display: grid; gap: 12px; justify-items: center; font-family: Inter, system-ui, sans-serif; }
+#qr { background: #fff; padding: 10px; border-radius: 12px; } #qr img, #qr canvas { display: block; }
+.sh-url { font-size: 13px; opacity: .7; }
+.sh-row { display: flex; gap: 8px; }
+.sh-row button { background: #ffffff14; border: 1px solid #fff2; color: #fff; padding: 8px 12px; border-radius: 9px; cursor: pointer; font: inherit; font-size: 13px; }
+.bio a.biolink { color: var(--accent); text-decoration: none; border-bottom: 1px dashed currentColor; }
+a.widget.wlink { color: inherit; text-decoration: none; transition: transform .18s, border-color .18s; }
+a.widget.wlink:hover { transform: translateY(-2px); border-color: var(--accent); }
+.w-thumb { width: 112px; aspect-ratio: 16/9; border-radius: 10px; object-fit: cover; flex: none; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
+.ico-box { width: 54px; height: 54px; border-radius: 14px; display: grid; place-items: center; flex: none; }
+.live { background: #e91916; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 5px; font-weight: 800; }
 @keyframes breathe { 50% { opacity: .45; } }
 #toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 30px); background: #000c; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: .25s; z-index: 200; pointer-events: none; font-family: Inter, system-ui, sans-serif; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }

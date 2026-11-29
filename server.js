@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const PORT = +process.env.PORT || 5620;
 const ROOT = __dirname;
 const PUB = path.join(ROOT, 'public');
-const DATA = path.join(ROOT, 'data');
+const DATA = process.env.DATA_DIR || path.join(ROOT, 'data');
 const UP = path.join(DATA, 'uploads');
 fs.mkdirSync(UP, { recursive: true });
 
@@ -85,6 +85,72 @@ function login(res) {
 
 const inviteCache = new Map();
 
+// Render's free plan sleeps after 15 min without traffic; ping our own public URL so it stays awake.
+if (process.env.RENDER_EXTERNAL_URL) setInterval(() => fetch(process.env.RENDER_EXTERNAL_URL + '/api/ping').catch(() => { }), 10 * 60e3);
+
+// ---- stats: views per day + link clicks ----
+const STATS = path.join(DATA, 'stats.json');
+const stats = readJSON(STATS, { days: {}, clicks: {}, refs: {} });
+let statsDirty = false;
+setInterval(() => { if (statsDirty) { statsDirty = false; writeJSON(STATS, stats); } }, 5000);
+const today = () => new Date().toISOString().slice(0, 10);
+
+// ---- free widget data (no API keys) ----
+const wcache = new Map();
+async function cached(key, ms, fn) {
+  const c = wcache.get(key);
+  if (c && Date.now() - c.t < ms) return c.d;
+  const d = await fn(); wcache.set(key, { t: Date.now(), d }); return d;
+}
+const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36', 'Accept-Language': 'en' };
+const widgets = {
+  async youtube(id) {
+    let ch = id;
+    if (!/^UC[\w-]{22}$/.test(id)) {
+      const h = await (await fetch(`https://www.youtube.com/${id.startsWith('@') ? id : '@' + id}`, { headers: UA })).text();
+      ch = (h.match(/rel="canonical" href="https:\/\/www\.youtube\.com\/channel\/(UC[\w-]{22})/) || h.match(/"externalId":"(UC[\w-]{22})"/) || h.match(/"channelId":"(UC[\w-]{22})"/) || [])[1];
+      if (!ch) throw new Error('channel not found');
+    }
+    const x = await (await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${ch}`, { headers: UA })).text();
+    const e = x.split('<entry>')[1]; if (!e) throw new Error('no videos');
+    const g = re => (e.match(re) || [])[1];
+    return { channel: (x.match(/<title>([^<]+)<\/title>/) || [])[1], id: g(/<yt:videoId>([^<]+)/), title: g(/<title>([^<]+)<\/title>/), published: g(/<published>([^<]+)/), views: g(/views="(\d+)"/) };
+  },
+  async roblox(name) {
+    const u = (await (await fetch('https://users.roblox.com/v1/usernames/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usernames: [name], excludeBannedUsers: true }) })).json()).data?.[0];
+    if (!u) throw new Error('user not found');
+    const [th, pr, fr] = await Promise.all([
+      fetch(`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${u.id}&size=150x150&format=Png`).then(r => r.json()).catch(() => ({})),
+      fetch('https://presence.roblox.com/v1/presence/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userIds: [u.id] }) }).then(r => r.json()).catch(() => ({})),
+      fetch(`https://friends.roblox.com/v1/users/${u.id}/followers/count`).then(r => r.json()).catch(() => ({}))
+    ]);
+    const p = pr.userPresences?.[0] || {};
+    return { id: u.id, name: u.name, display: u.displayName, avatar: th.data?.[0]?.imageUrl, presence: ['Offline', 'Online', 'In game', 'In Studio', 'Invisible'][p.userPresenceType] || 'Offline', game: p.lastLocation || '', followers: fr.count };
+  },
+  async twitch(name) {
+    const t = (await (await fetch(`https://decapi.me/twitch/uptime/${name}`)).text()).trim();
+    const live = !/offline|not found|error/i.test(t);
+    const title = live ? (await (await fetch(`https://decapi.me/twitch/title/${name}`)).text()).trim() : '';
+    const game = live ? (await (await fetch(`https://decapi.me/twitch/game/${name}`)).text()).trim() : '';
+    return { name, live, uptime: live ? t : '', title, game };
+  },
+  async github(name) {
+    const u = await (await fetch(`https://api.github.com/users/${name}`, { headers: { 'User-Agent': 'haze' } })).json();
+    if (!u.login) throw new Error('not found');
+    return { login: u.login, name: u.name, avatar: u.avatar_url, repos: u.public_repos, followers: u.followers, bio: u.bio };
+  }
+};
+
+function ogPage(html, origin) {
+  const p = readJSON(PROFILE, {});
+  const e = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const bio = (Array.isArray(p.bio) ? p.bio : [p.bio]).filter(Boolean).join(' • ');
+  const img = p.avatar && p.avatar.startsWith('/') ? origin + p.avatar : p.avatar || '';
+  const meta = `<meta property="og:type" content="profile"><meta property="og:title" content="${e(p.displayName || p.username)}"><meta property="og:description" content="${e(bio)}">
+<meta name="description" content="${e(bio)}"><meta name="theme-color" content="${e(p.theme?.accent || '#a855f7')}">${img ? `<meta property="og:image" content="${e(img)}"><meta name="twitter:card" content="summary">` : ''}`;
+  return html.replace('<title>​</title>', `<title>${e(p.pageTitle || p.displayName)}</title>\n${meta}`);
+}
+
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   const p = decodeURIComponent(u.pathname);
@@ -96,8 +162,31 @@ http.createServer(async (req, res) => {
     }
     if (p === '/api/view' && req.method === 'POST') {
       const key = crypto.createHash('sha1').update(ip(req) + new Date().toDateString()).digest('hex').slice(0, 16);
-      if (!views.seen[key]) { views.seen[key] = 1; views.total++; viewsDirty = true; }
+      if (!views.seen[key]) {
+        views.seen[key] = 1; views.total++; viewsDirty = true;
+        const d = today(); stats.days[d] = (stats.days[d] || 0) + 1;
+        let ref = 'direct'; try { ref = new URL(req.headers.referer || '').hostname || 'direct'; } catch { }
+        if (ref !== (req.headers.host || '').split(':')[0]) { stats.refs[ref] = (stats.refs[ref] || 0) + 1; }
+        statsDirty = true;
+      }
       return send(res, 200, { views: views.total });
+    }
+    if (p === '/api/ping') return send(res, 200, 'ok', 'text/plain');
+    if (p === '/api/click' && req.method === 'POST') {
+      const { key } = JSON.parse(await body(req, 2000) || '{}');
+      if (key) { const k = String(key).slice(0, 200); stats.clicks[k] = (stats.clicks[k] || 0) + 1; statsDirty = true; }
+      return send(res, 200, { ok: true });
+    }
+    if (p === '/api/stats' && req.method === 'GET') {
+      if (!authed(req)) return send(res, 401, { error: 'login' });
+      return send(res, 200, { total: views.total, ...stats });
+    }
+    if (p.startsWith('/api/w/')) {
+      const [, , , kind, ...rest] = p.split('/');
+      const arg = rest.join('/').replace(/[^\w@.-]/g, '');
+      if (!widgets[kind] || !arg) return send(res, 404, { error: 'unknown' });
+      try { return send(res, 200, await cached(kind + arg, kind === 'twitch' ? 60e3 : 300e3, () => widgets[kind](arg))); }
+      catch (e) { return send(res, 404, { error: e.message }); }
     }
     if (READONLY && (req.method === 'PUT' || p === '/api/upload' || p === '/api/auth' || p.startsWith('/edit')))
       return send(res, 403, 'Editing is done locally. Run START.bat on your PC, then PUBLISH.bat.', 'text/plain; charset=utf-8');
@@ -152,7 +241,10 @@ http.createServer(async (req, res) => {
     // ---- pages / files ----
     if (p.startsWith('/uploads/')) return serveFile(req, res, path.join(UP, path.basename(p)));
     if (p === '/edit' || p === '/edit/') return serveFile(req, res, path.join(PUB, 'edit.html'));
-    if (p === '/' || p === '/index.html') return serveFile(req, res, path.join(PUB, 'profile.html'));
+    if (p === '/' || p === '/index.html') {
+      const proto = req.headers['x-forwarded-proto'] || 'http';
+      return send(res, 200, ogPage(fs.readFileSync(path.join(PUB, 'profile.html'), 'utf8'), `${proto}://${req.headers.host}`), 'text/html; charset=utf-8');
+    }
     const f = path.normalize(path.join(PUB, p));
     if (!f.startsWith(PUB)) return send(res, 403, 'no', 'text/plain');
     return serveFile(req, res, f);

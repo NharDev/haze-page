@@ -39,4 +39,5 @@ const run = c => execSync(c, { cwd: ROOT, stdio: 'inherit' });
 run('git add -A');
 try { run('git commit -m "Publish page"'); } catch { console.log('nothing changed'); }
 run('git push');
-console.log('Pushed. Render will update the live page in about a minute.');
+console.log('Pushed. Opening Render: click "Manual Deploy" -> "Deploy latest commit" (about a minute).');
+execSync('start "" "https://dashboard.render.com/web/srv-dc62ps15efls73aal3hg"', { shell: 'cmd.exe' });

@@ -73,7 +73,9 @@ function body(req, limit = 2e6) {
 }
 
 const cookie = req => Object.fromEntries((req.headers.cookie || '').split(';').map(s => s.trim().split('=')).filter(a => a[0]));
-const authed = req => sessions.has(cookie(req).haze);
+// on your own PC (not the public host) no password is needed
+const isLocal = req => !READONLY && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+const authed = req => isLocal(req) || sessions.has(cookie(req).haze);
 const hash = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
 const ip = req => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 

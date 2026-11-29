@@ -105,8 +105,9 @@
         <div id="extraW"></div>
         <div id="inviteW"></div>
         ${spotifyEmbed(p.spotify?.url)}
-        ${((p.audio?.tracks || []).some(x => x.url) || videoSound(p)) && p.audio?.player !== false ? playerHTML() : ''}
-      </div>`;
+        ${hasPlayer(p) && plPos(p) === 'card' ? playerHTML(p) : ''}
+      </div>
+      ${hasPlayer(p) && plPos(p) !== 'card' ? `<div class="pl-float pl-at-${plPos(p)}">${playerHTML(p)}</div>` : ''}`;
 
     on(app, 'click', e => {
       if (e.target.closest('#shareBtn')) return share(p);
@@ -404,15 +405,27 @@
   }
 
   // ---------- music ----------
-  function playerHTML() {
-    return `<div class="player" id="player">
-      <button id="plPrev" aria-label="prev">${ICON.prev}</button>
-      <button id="plPlay" aria-label="play">${ICON.play}</button>
-      <button id="plNext" aria-label="next">${ICON.next}</button>
+  const hasPlayer = p => ((p.audio?.tracks || []).some(x => x.url) || videoSound(p)) && p.audio?.player !== false;
+  const plPos = p => p.player?.position || 'card';
+  function playerHTML(p) {
+    const s = p.player || {}, t = p.theme || {};
+    const off = k => s[k] === false ? ' pl-hide-' + k : '';
+    const cover = safeUrl(s.cover) ? s.cover : s.coverAvatar && safeUrl(p.avatar) ? p.avatar : '';
+    const st = [
+      `--pl-bg:${s.bg ? hexA(s.bg, (s.bgOpacity ?? 50) / 100) : 'transparent'}`,
+      `--pl-acc:${s.accent || t.accent || '#a855f7'}`, `--pl-txt:${s.text || t.text || '#fff'}`,
+      `--pl-r:${s.radius ?? 14}px`, `--pl-h:${s.barHeight ?? 4}px`, `--pl-btn:${s.buttonSize ?? 30}px`,
+      `--pl-blur:${p.blur?.player || 0}px`, s.glow ? `--pl-glow:0 0 22px ${hexA(s.accent || t.accent || '#a855f7', .45)}` : ''
+    ].join(';');
+    return `<div class="player pl-${s.style || 'bar'}${off('prev')}${off('time')}${off('volume')}${off('title')}${s.border ? ' pl-border' : ''}" id="player" style="${st}">
+      ${cover ? `<img class="pl-cover${s.spinCover ? ' spin' : ''}" src="${esc(cover)}" alt="">` : ''}
+      <button id="plPrev" class="pl-skip" aria-label="prev">${ICON.prev}</button>
+      <button id="plPlay" class="pl-main" aria-label="play">${ICON.play}</button>
+      <button id="plNext" class="pl-skip" aria-label="next">${ICON.next}</button>
       <div class="pl-mid"><div class="pl-title" id="plTitle"></div><div class="pl-prog" id="plProg"><i id="plBar"></i></div></div>
       <span class="t" id="plTime">0:00</span>
-      <button id="plMute" aria-label="mute">${ICON.vol}</button>
-      <input type="range" id="plVol" min="0" max="100">
+      <button id="plMute" class="pl-vol" aria-label="mute">${ICON.vol}</button>
+      <input type="range" class="pl-vol" id="plVol" min="0" max="100">
     </div>`;
   }
   function setupAudio(a, b) {

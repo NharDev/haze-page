@@ -130,6 +130,15 @@
       group('صوت فيديو الخلفية', tog('background.videoSound', 'شغّل صوت الفيديو', false), range('background.videoVolume', 'مستوى صوت الفيديو', 0, 100, '%'),
         hint('بيشتغل بس إذا الخلفية فيديو (من تبويب الخلفية).'))
     ]],
+    ['player', 'شكل المشغل', () => [
+      group('الشكل', chips('player.style', 'الستايل', [['bar', 'شريط'], ['minimal', 'بسيط'], ['pill', 'كبسولة'], ['card', 'بطاقة مع غلاف'], ['wave', 'موجات']]),
+        chips('player.position', 'المكان', [['card', 'جوا البطاقة'], ['bottom', 'تحت الشاشة'], ['top', 'فوق الشاشة'], ['corner', 'بالزاوية']])),
+      group('الألوان', color('player.bg', 'لون الخلفية'), range('player.bgOpacity', 'شفافية الخلفية', 0, 100, '%'), color('player.accent', 'لون الشريط والأزرار'), color('player.text', 'لون النص والأيقونات'),
+        tog('player.border', 'إطار', false), tog('player.glow', 'توهج', false)),
+      group('الحجم', range('player.radius', 'استدارة الزوايا', 0, 40, 'px'), range('player.barHeight', 'سماكة شريط التقدم', 2, 12, 'px'), range('player.buttonSize', 'حجم الأزرار', 22, 48, 'px'), range('blur.player', 'Blur', 0, 30, 'px')),
+      group('الأجزاء', tog('player.title', 'اسم الأغنية'), tog('player.prev', 'أزرار السابق والتالي'), tog('player.time', 'الوقت'), tog('player.volume', 'التحكم بالصوت')),
+      group('غلاف', upl('player.cover', 'صورة الغلاف', 'image/*'), tog('player.coverAvatar', 'استخدم صورتي الشخصية إذا ما في غلاف', false), tog('player.spinCover', 'الغلاف يلف (مثل الأسطوانة)', false))
+    ]],
     ['integr', 'ديسكورد وسبوتيفاي', () => [
       group('حالة ديسكورد المباشرة', txt('discord.userId', 'Discord User ID', '123456789012345678', true),
         hint('1) ادخل سيرفر <b>discord.gg/lanyard</b> (مجاني — هو اللي بيقرأ حالتك).<br>2) ديسكورد ← الإعدادات ← Advanced ← فعّل Developer Mode، بعدين كليك يمين على اسمك ← Copy User ID.'),
@@ -177,15 +186,62 @@
       + hint('الإحصائيات هون للزيارات اللي على جهازك. النسخة الأونلاين بتعد لحالها.');
   }
 
+  const I = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const NAV = [
+    ['الأساسي', [['profile', I('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'), 'اسمك وصورتك والبايو والشارات'], ['links', I('<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>'), 'روابطك وأيقوناتها']]],
+    ['الشكل', [['look', I('<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1 0 2-.8 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.3A5.6 5.6 0 0 0 22 10c0-4.4-4.5-8-10-8z"/>'), 'قوالب، ألوان، البطاقة، الخط، الصورة'], ['text', I('<path d="M4 7V4h16v3M9 20h6M12 4v16"/>'), 'لون وتوهج كل نص'], ['bg', I('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>'), 'الخلفية والجزيئات والماوس'], ['blur', I('<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="4"/>'), 'ضبابية كل عنصر']]],
+    ['الوسائط', [['audio', I('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'), 'الأغاني وصوت الفيديو'], ['player', I('<rect x="2" y="7" width="20" height="10" rx="5"/><path d="m10 10 4 2-4 2z" fill="currentColor"/>'), 'خصص شكل مشغل الموسيقى'], ['integr', I('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'), 'ديسكورد، سبوتيفاي، يوتيوب، Twitch، Roblox']]],
+    ['أخرى', [['stats', I('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>'), 'زيارات ونقرات'], ['set', I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'), 'التبويب، شاشة الدخول، نسخة احتياطية']]]
+  ];
+  const META = Object.fromEntries(NAV.flatMap(([, items]) => items.map(([id, , sub]) => [id, sub])));
+  const LABEL = Object.fromEntries(TABS.map(([id, l]) => [id, l]));
+  let current = (() => { try { return localStorage.getItem('haze.tab') || 'profile'; } catch { return 'profile'; } })();
+  const closed = new Set((() => { try { return JSON.parse(localStorage.getItem('haze.closed') || '[]'); } catch { return []; } })());
+
+  function showTab(id) {
+    current = LABEL[id] ? id : 'profile';
+    try { localStorage.setItem('haze.tab', current); } catch { }
+    document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === current));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.dataset.p === current));
+    $('#panelTitle').textContent = LABEL[current]; $('#panelSub').textContent = META[current] || '';
+    $('#panels').scrollTop = 0;
+    if (current === 'stats') renderStats();
+  }
+
+  function decorateGroups() {
+    document.querySelectorAll('.panel .group').forEach((g, i) => {
+      const h = g.querySelector(':scope > h3'); if (!h) return;
+      const key = g.closest('.panel').dataset.p + ':' + h.textContent;
+      g.dataset.key = key; g.classList.toggle('closed', closed.has(key));
+    });
+  }
+
+  function doSearch(q) {
+    q = q.trim().toLowerCase();
+    const P = $('#panels');
+    P.classList.toggle('searching', !!q);
+    if (!q) { document.querySelectorAll('.group').forEach(g => { g.hidden = false; g.classList.remove('hit'); }); return showTab(current); }
+    let n = 0;
+    document.querySelectorAll('.panel').forEach(p => {
+      let any = false;
+      p.querySelectorAll(':scope > .group').forEach(g => { const m = g.textContent.toLowerCase().includes(q); g.hidden = !m; g.classList.toggle('hit', m); if (m) { any = true; n++; g.classList.remove('closed'); } });
+      p.classList.toggle('on', any);
+    });
+    $('#panelTitle').textContent = 'نتائج البحث'; $('#panelSub').textContent = n ? `${n} قسم فيه "${q}"` : 'ما لقيت شي';
+  }
+
   function build() {
-    $('#tabs').innerHTML = TABS.map(([id, l], i) => `<button data-tab="${id}" class="${i ? '' : 'on'}">${l}</button>`).join('');
+    $('#tabs').innerHTML = NAV.map(([sec, items]) => `<div class="nav-sec">${sec}</div>` + items.map(([id, ic]) => `<button data-tab="${id}">${ic}<span>${LABEL[id]}</span></button>`).join('')).join('');
     renderPanels();
-    $('#tabs').onclick = e => {
-      const b = e.target.closest('button'); if (!b) return;
-      document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
-      document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.dataset.p === b.dataset.tab));
-      if (b.dataset.tab === 'stats') renderStats();
-    };
+    showTab(current);
+    $('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('#search').value = ''; doSearch(''); showTab(b.dataset.tab); };
+    $('#search').oninput = e => doSearch(e.target.value);
+    $('#panels').addEventListener('click', e => {
+      const h = e.target.closest('.group > h3'); if (!h) return;
+      const g = h.parentElement; g.classList.toggle('closed');
+      g.classList.contains('closed') ? closed.add(g.dataset.key) : closed.delete(g.dataset.key);
+      try { localStorage.setItem('haze.closed', JSON.stringify([...closed])); } catch { }
+    });
     const P = $('#panels');
     P.addEventListener('input', onField);
     P.addEventListener('change', onField);
@@ -193,10 +249,11 @@
   }
 
   function renderPanels() {
-    const active = document.querySelector('#tabs button.on')?.dataset.tab || 'profile';
+    const active = current;
     const sc = $('#panels').scrollTop;
     $('#panels').innerHTML = TABS.map(([id, , f]) => `<div class="panel ${id === active ? 'on' : ''}" data-p="${id}">${f().join('')}</div>`).join('');
-    renderBadges(); renderPlatforms(); renderLinks(); renderTracks(); renderCustomBadges();
+    renderBadges(); renderPlatforms(); renderLinks(); renderTracks(); renderCustomBadges(); decorateGroups();
+    if ($('#search')?.value) doSearch($('#search').value);
     $('#panels').scrollTop = sc;
   }
 

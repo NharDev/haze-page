@@ -20,18 +20,22 @@
 </div>
 
 <div id="ed" hidden>
-  <aside class="side">
-    <div class="top">
-      <div class="logo">haze</div>
+  <aside class="rail">
+    <div class="logo">haze</div>
+    <div class="search"><input type="text" id="search" placeholder="ابحث عن إعداد…"></div>
+    <nav id="tabs"></nav>
+    <div class="rail-foot">
       <a class="btn ghost sm" href="/" target="_blank">فتح صفحتي ↗</a>
     </div>
-    <nav id="tabs"></nav>
+  </aside>
+  <section class="side">
+    <header class="side-head"><h2 id="panelTitle"></h2><p id="panelSub" class="muted"></p></header>
     <div id="panels"></div>
     <div class="savebar">
       <span id="saveState" class="muted">كل شي محفوظ</span>
-      <button class="btn primary" id="saveBtn">حفظ</button>
+      <button class="btn primary" id="saveBtn">حفظ <kbd>Ctrl+S</kbd></button>
     </div>
-  </aside>
+  </section>
   <section class="stage">
     <div class="stage-bar">
       <button class="seg on" data-vp="desk">كمبيوتر</button><button class="seg" data-vp="mob">جوال</button>

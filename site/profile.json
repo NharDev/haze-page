@@ -1,0 +1,101 @@
+{
+  "username": "oq18x",
+  "displayName": "Adam",
+  "bio": [
+    "welcome to my page",
+    "gamer • developer",
+    "made with haze"
+  ],
+  "typewriter": true,
+  "location": "",
+  "avatar": "/uploads/cd85ef4eb28aa2c9.gif",
+  "avatarDecoration": "ring",
+  "pageTitle": "@adam",
+  "tabAnimation": "typewriter",
+  "favicon": "",
+  "enter": {
+    "enabled": true,
+    "text": "click to enter...",
+    "dim": 70
+  },
+  "background": {
+    "type": "video",
+    "url": "/uploads/a9f15b6a91bae678.mp4",
+    "color": "#07070b",
+    "blur": 0,
+    "dim": 35,
+    "videoSound": true,
+    "parallax": true,
+    "zoom": false,
+    "vignette": true,
+    "grain": true,
+    "videoTitle": "Doom.",
+    "videoVolume": 19
+  },
+  "audio": {
+    "tracks": [],
+    "volume": 40,
+    "player": true,
+    "shuffle": false
+  },
+  "decorationUrl": "",
+  "customBadges": [],
+  "showUsername": true,
+  "cursor": {
+    "url": "",
+    "effect": "trail",
+    "color": "#197500"
+  },
+  "particles": "stars",
+  "theme": {
+    "accent": "#858585",
+    "text": "#ffffff",
+    "card": "#0d0d14",
+    "cardOpacity": 55,
+    "cardBlur": 4,
+    "radius": 22,
+    "border": true,
+    "glow": true,
+    "font": "Playfair Display",
+    "iconColor": "#999b97",
+    "monoIcons": true
+  },
+  "nameEffect": "gradient",
+  "layout": "wide",
+  "linkStyle": "icons",
+  "tilt": true,
+  "showViews": true,
+  "badges": [
+    "owner"
+  ],
+  "links": [
+    {
+      "type": "discord",
+      "url": "https://discord.com",
+      "label": "Discord"
+    },
+    {
+      "type": "github",
+      "url": "https://github.com",
+      "label": "GitHub"
+    },
+    {
+      "type": "youtube",
+      "url": "https://youtube.com",
+      "label": "YouTube"
+    }
+  ],
+  "discord": {
+    "userId": "",
+    "presence": true,
+    "invite": ""
+  },
+  "spotify": {
+    "url": ""
+  },
+  "blur": {
+    "badges": 30,
+    "widgets": 0,
+    "player": 30
+  }
+}

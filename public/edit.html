@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haze — المحرر</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="/edit.css">
+</head>
+<body>
+<div id="gate" hidden>
+  <form id="gateForm" class="gate-card">
+    <div class="logo">haze</div>
+    <h2 id="gateTitle">تسجيل الدخول</h2>
+    <p id="gateHint" class="muted"></p>
+    <input type="password" id="gatePw" placeholder="كلمة المرور" autocomplete="current-password">
+    <button class="btn primary" type="submit">دخول</button>
+    <p id="gateErr" class="err"></p>
+  </form>
+</div>
+
+<div id="ed" hidden>
+  <aside class="side">
+    <div class="top">
+      <div class="logo">haze</div>
+      <a class="btn ghost sm" href="/" target="_blank">فتح صفحتي ↗</a>
+    </div>
+    <nav id="tabs"></nav>
+    <div id="panels"></div>
+    <div class="savebar">
+      <span id="saveState" class="muted">كل شي محفوظ</span>
+      <button class="btn primary" id="saveBtn">حفظ</button>
+    </div>
+  </aside>
+  <section class="stage">
+    <div class="stage-bar">
+      <button class="seg on" data-vp="desk">كمبيوتر</button><button class="seg" data-vp="mob">جوال</button>
+    </div>
+    <div class="frame-wrap" id="fwrap"><iframe id="pv" src="/?preview=1"></iframe></div>
+  </section>
+</div>
+<div id="toast"></div>
+<script src="/icons.js"></script>
+<script src="/edit.js"></script>
+</body>
+</html>
